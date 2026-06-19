@@ -1,0 +1,32 @@
+{
+  "name": "dpo-report-platform",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev --workspace @dpo/api\" \"npm run dev --workspace @dpo/web\"",
+    "dev:api": "npm run dev --workspace @dpo/api",
+    "dev:web": "npm run dev --workspace @dpo/web",
+    "build": "npm run build --workspaces",
+    "lint": "npm run lint --workspaces",
+    "test": "npm run test --workspaces",
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:update-snapshots": "playwright test tests/e2e/responsive.spec.ts tests/e2e/theme.spec.ts --update-snapshots",
+    "test:e2e:install": "playwright install chromium",
+    "capture:deliverables": "node tools/deliverables/capture_deliverable_assets.mjs",
+    "record:demo": "node tools/deliverables/record_demo_video.mjs",
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose stop db",
+    "db:seed": "npm run seed --workspace @dpo/api",
+    "build:deliverables": "/Users/pavelberezhnoy/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3 tools/deliverables/build_report_docx.py && /Users/pavelberezhnoy/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node tools/deliverables/build_presentation.mjs",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.60.0",
+    "concurrently": "^9.0.1",
+    "prettier": "^3.3.3"
+  }
+}

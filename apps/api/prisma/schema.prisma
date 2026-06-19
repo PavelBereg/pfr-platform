@@ -1,0 +1,205 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+enum ReportStatus {
+  DRAFT
+  SUBMITTED
+  IN_REVIEW
+  NEEDS_REVISION
+  ACCEPTED
+  REJECTED
+}
+
+enum NotificationType {
+  SYSTEM
+  COMMENT
+  REVIEW
+  DEADLINE
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  TELEGRAM
+}
+
+enum NotificationDeliveryStatus {
+  MOCK_SENT
+  FAILED
+  SKIPPED
+}
+
+model User {
+  id                String         @id @default(cuid())
+  fullName          String
+  email             String         @unique
+  passwordHash      String
+  telegramHandle    String?
+  role              Role           @default(STUDENT)
+  groupId           String?
+  isArchived        Boolean        @default(false)
+  archivedAt        DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  group             Group?         @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  notifications     Notification[]
+  notificationDeliveries NotificationDelivery[]
+  authoredComments  Comment[]
+  reports           Report[]
+  refreshTokens     RefreshToken[]
+  subjectsTeaching  Subject[]      @relation("TeacherSubjects")
+
+  @@index([role])
+  @@index([groupId])
+  @@index([isArchived])
+}
+
+model Group {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  users     User[]
+}
+
+model Subject {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  teacherId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  teacher     User     @relation("TeacherSubjects", fields: [teacherId], references: [id], onDelete: Cascade)
+  tasks       Task[]
+}
+
+model Task {
+  id           String   @id @default(cuid())
+  title        String
+  description  String
+  requirements String?
+  subjectId    String
+  deadline     DateTime
+  attachments  String[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  subject      Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  reports      Report[]
+
+  @@index([subjectId, deadline])
+}
+
+model Report {
+  id          String        @id @default(cuid())
+  title       String
+  taskId      String
+  studentId   String
+  fileUrl     String
+  status      ReportStatus  @default(SUBMITTED)
+  submittedAt DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  task        Task          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  student     User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  comments    Comment[]
+  versions    ReportVersion[]
+  insight     ReportInsight?
+
+  @@index([studentId, status])
+  @@index([taskId])
+}
+
+model ReportVersion {
+  id          String   @id @default(cuid())
+  reportId     String
+  fileUrl      String
+  submittedAt  DateTime @default(now())
+  note         String?
+  report       Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId, submittedAt])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  reportId   String
+  authorId   String
+  text       String
+  createdAt  DateTime @default(now())
+  report     Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  author     User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([reportId, createdAt])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      NotificationType @default(SYSTEM)
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries NotificationDelivery[]
+
+  @@index([userId, createdAt])
+}
+
+model NotificationDelivery {
+  id             String                     @id @default(cuid())
+  notificationId String
+  userId         String
+  channel        NotificationChannel
+  recipient      String
+  provider       String
+  status         NotificationDeliveryStatus @default(MOCK_SENT)
+  payload        Json?
+  errorMessage   String?
+  createdAt      DateTime                   @default(now())
+  notification   Notification               @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  user           User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([notificationId, channel])
+}
+
+model ReportInsight {
+  id              String   @id @default(cuid())
+  reportId         String   @unique
+  structureScore   Int
+  plagiarismScore  Int
+  wordCount        Int      @default(0)
+  estimatedPages   Int      @default(0)
+  summary          String
+  strengths        String[]
+  risks            String[]
+  recommendations  String[]
+  detectedSections String[] @default([])
+  missingSections  String[] @default([])
+  similarityMatches String[] @default([])
+  generatedAt      DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  report           Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+}
+
+model RefreshToken {
+  id         String   @id @default(cuid())
+  userId     String
+  tokenHash  String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
